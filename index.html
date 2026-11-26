@@ -2164,8 +2164,8 @@
         <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
             <script>
                 /* ============ SUPABASE API LAYER ============ */
-                const SUPABASE_URL = 'https://rxkrmmsmhjcsgdcwomlc.supabase.co';
-                const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_pm3t3UcHVqD9aPaankysEA_edaA5iuH';
+                const SUPABASE_URL = 'https://xtndqovjotrnwzkfasin.supabase.co';
+                const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_E1AcedP81UUPUPwZ2DO6zw_KjK1lzbT';
                 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
                 const mockApi = (() => {
@@ -2219,7 +2219,7 @@
                     }
 
                     async function getProducts() {
-                        const { data, error } = await supabaseClient.from('products').select('*').order('id', { ascending: true });
+                        const { data, error } = await supabaseClient.from('dokon_products').select('*').order('id', { ascending: true });
                         if (error) throw error;
                         return (data || []).map(normalizeProduct);
                     }
@@ -2229,7 +2229,7 @@
                             name: product.name, price: Number(product.price), unit: product.unit, stock: Number(product.stock),
                             barcode: product.barcode ? String(product.barcode).trim() : null
                         };
-                        const { data, error } = await supabaseClient.from('products').insert(payload).select().single();
+                        const { data, error } = await supabaseClient.from('dokon_products').insert(payload).select().single();
                         if (error) throw error;
                         return normalizeProduct(data);
                     }
@@ -2241,22 +2241,22 @@
                         if (patch.unit !== undefined) dbPatch.unit = patch.unit;
                         if (patch.stock !== undefined) dbPatch.stock = Number(patch.stock);
                         if (patch.barcode !== undefined) dbPatch.barcode = patch.barcode ? String(patch.barcode).trim() : null;
-                        const { data, error } = await supabaseClient.from('products').update(dbPatch).eq('id', id).select().single();
+                        const { data, error } = await supabaseClient.from('dokon_products').update(dbPatch).eq('id', id).select().single();
                         if (error) throw error;
                         return normalizeProduct(data);
                     }
 
                     async function deleteProduct(id) {
-                        const { error } = await supabaseClient.from('products').delete().eq('id', id);
+                        const { error } = await supabaseClient.from('dokon_products').delete().eq('id', id);
                         if (error) throw error;
                         const cart = readCart(); delete cart[String(id)]; writeCart(cart);
                         return true;
                     }
 
                     async function getSales() {
-                        const { data: saleRows, error: saleError } = await supabaseClient.from('sales').select('*').order('id', { ascending: false });
+                        const { data: saleRows, error: saleError } = await supabaseClient.from('dokon_sales').select('*').order('id', { ascending: false });
                         if (saleError) throw saleError;
-                        const { data: itemRows, error: itemError } = await supabaseClient.from('sale_items').select('*').order('id', { ascending: true });
+                        const { data: itemRows, error: itemError } = await supabaseClient.from('dokon_sale_items').select('*').order('id', { ascending: true });
                         if (itemError) throw itemError;
 
                         const grouped = {};
@@ -2264,7 +2264,7 @@
                             const key = String(it.sale_id);
                             if (!grouped[key]) grouped[key] = [];
                             grouped[key].push({
-                                productId: it.product_id == null ? '' : String(it.product_id),
+                                productId: it.product_ref != null ? String(it.product_ref) : (it.product_id == null ? '' : String(it.product_id)),
                                 name: it.product_name,
                                 unit: it.unit,
                                 price: Number(it.quantity) ? Number(it.subtotal) / Number(it.quantity) : 0,
@@ -2276,7 +2276,7 @@
                     }
 
                     async function addSale(sale) {
-                        const { data, error } = await supabaseClient.from('sales').insert({
+                        const { data, error } = await supabaseClient.from('dokon_sales').insert({
                             total: Number(sale.total || 0),
                             payment_type: sale.paymentMethod || 'cash',
                             date: sale.date || null,
@@ -2292,13 +2292,14 @@
                         if (sale.items && sale.items.length) {
                             const rows = sale.items.map(it => ({
                                 sale_id: data.id,
-                                product_id: it.productId ? Number(it.productId) : null,
+                                product_id: null,
+                                product_ref: it.productId ? String(it.productId) : null,
                                 product_name: it.name,
                                 unit: it.unit,
                                 quantity: Number(it.qty),
                                 subtotal: Number(it.subtotal)
                             }));
-                            const { error: itemError } = await supabaseClient.from('sale_items').insert(rows);
+                            const { error: itemError } = await supabaseClient.from('dokon_sale_items').insert(rows);
                             if (itemError) throw itemError;
                         }
                         return normalizeSale(data, sale.items || []);
@@ -2310,27 +2311,27 @@
                         if (patch.paidDate !== undefined) dbPatch.paid_date = patch.paidDate || null;
                         if (patch.paidTime !== undefined) dbPatch.paid_time = patch.paidTime || null;
                         if (patch.paymentMethod !== undefined) dbPatch.payment_type = patch.paymentMethod;
-                        const { data, error } = await supabaseClient.from('sales').update(dbPatch).eq('id', id).select().single();
+                        const { data, error } = await supabaseClient.from('dokon_sales').update(dbPatch).eq('id', id).select().single();
                         if (error) throw error;
                         return normalizeSale(data, []);
                     }
 
                     async function deleteSale(id) {
-                        const { error: itemError } = await supabaseClient.from('sale_items').delete().eq('sale_id', id);
+                        const { error: itemError } = await supabaseClient.from('dokon_sale_items').delete().eq('sale_id', id);
                         if (itemError) throw itemError;
-                        const { error } = await supabaseClient.from('sales').delete().eq('id', id);
+                        const { error } = await supabaseClient.from('dokon_sales').delete().eq('id', id);
                         if (error) throw error;
                         return true;
                     }
 
                     async function deleteAllSales() {
-                        const { data: rows, error: readError } = await supabaseClient.from('sales').select('id');
+                        const { data: rows, error: readError } = await supabaseClient.from('dokon_sales').select('id');
                         if (readError) throw readError;
                         const ids = (rows || []).map(x => x.id).filter(x => x != null);
                         if (!ids.length) return true;
-                        const { error: itemError } = await supabaseClient.from('sale_items').delete().in('sale_id', ids);
+                        const { error: itemError } = await supabaseClient.from('dokon_sale_items').delete().in('sale_id', ids);
                         if (itemError) throw itemError;
-                        const { error } = await supabaseClient.from('sales').delete().in('id', ids);
+                        const { error } = await supabaseClient.from('dokon_sales').delete().in('id', ids);
                         if (error) throw error;
                         return true;
                     }
@@ -3220,7 +3221,7 @@
                     if (localStorage.getItem(flag) === '1') return;
 
                     try {
-                        const { count: pc, error: pe } = await supabaseClient.from('products').select('*', { count: 'exact', head: true });
+                        const { count: pc, error: pe } = await supabaseClient.from('dokon_products').select('*', { count: 'exact', head: true });
                         if (pe) throw pe;
 
                         const oldProductsRaw = localStorage.getItem('ds_products');
@@ -3229,7 +3230,7 @@
 
                         if ((pc || 0) === 0 && oldProducts.length) {
                             for (const p of oldProducts) {
-                                const { data, error } = await supabaseClient.from('products').insert({
+                                const { data, error } = await supabaseClient.from('dokon_products').insert({
                                     name: p.name, price: Number(p.price || 0), unit: p.unit || 'dona', stock: Number(p.stock || 0)
                                 }).select().single();
                                 if (error) throw error;
@@ -3240,7 +3241,7 @@
                             const oldSales = oldSalesRaw ? JSON.parse(oldSalesRaw) : [];
 
                             for (const s of oldSales) {
-                                const { data: sale, error: se } = await supabaseClient.from('sales').insert({
+                                const { data: sale, error: se } = await supabaseClient.from('dokon_sales').insert({
                                     total: Number(s.total || 0),
                                     payment_type: s.paymentMethod || 'cash',
                                     date: s.date || null,
@@ -3258,13 +3259,14 @@
                                 if (Array.isArray(s.items) && s.items.length) {
                                     const rows = s.items.map(it => ({
                                         sale_id: sale.id,
-                                        product_id: idMap[String(it.productId)] ? Number(idMap[String(it.productId)]) : null,
+                                        product_id: null,
+                                        product_ref: idMap[String(it.productId)] ? String(idMap[String(it.productId)]) : null,
                                         product_name: it.name,
                                         unit: it.unit,
                                         quantity: Number(it.qty || 0),
                                         subtotal: Number(it.subtotal || 0)
                                     }));
-                                    const { error: ie } = await supabaseClient.from('sale_items').insert(rows);
+                                    const { error: ie } = await supabaseClient.from('dokon_sale_items').insert(rows);
                                     if (ie) throw ie;
                                 }
                             }
@@ -3278,7 +3280,7 @@
 
                 /* ============ DATA LOADING ============ */
                 async function loadAll() {
-                    await migrateOldLocalDataToSupabase();
+                    // Yangi dokon_* jadvallari toza baza; eski localStorage ma'lumotlari avtomatik ko'chirilmaydi.
                     [products, sales, cart] = await Promise.all([
                         mockApi.getProducts(),
                         mockApi.getSales(),
